@@ -4,7 +4,7 @@ Duet FM lets friends listen to music together in a room. Share the invite link, 
 
 [Open the web player](https://duet-fm-together.marvelousverbena512.chatgpt.site/) · [Download Android 3.2.7](https://github.com/Ayush-0311/duet-fm/releases/download/v3.2.7/DuetFM-3.2.7.apk)
 
-The APK requires Android 8 or later. GitHub release downloads require access to this private repository. The package is signed with the same certificate as 3.2.6.
+The APK requires Android 8 or later. Anyone can download it without a GitHub account. The package is signed with the same certificate as 3.2.6.
 
 ## Source
 
