@@ -1,0 +1,50 @@
+[
+  {
+    "id": 0,
+    "title": "Violet Hour",
+    "genre": "Dream Pop",
+    "duration": 62,
+    "file": "/audio/violet-hour.flac",
+    "color": "#ad86ff"
+  },
+  {
+    "id": 1,
+    "title": "Neon Transit",
+    "genre": "Synthwave",
+    "duration": 53,
+    "file": "/audio/neon-transit.flac",
+    "color": "#fb7959"
+  },
+  {
+    "id": 2,
+    "title": "Rain on Glass",
+    "genre": "Lo-fi Jazz",
+    "duration": 59,
+    "file": "/audio/rain-on-glass.flac",
+    "color": "#86c6ad"
+  },
+  {
+    "id": 3,
+    "title": "Afterimage",
+    "genre": "UK Garage",
+    "duration": 50,
+    "file": "/audio/afterimage.flac",
+    "color": "#ed93bc"
+  },
+  {
+    "id": 4,
+    "title": "Lunar Tide",
+    "genre": "Ambient",
+    "duration": 55,
+    "file": "/audio/lunar-tide.flac",
+    "color": "#81bcd6"
+  },
+  {
+    "id": 5,
+    "title": "First Light",
+    "genre": "Downtempo",
+    "duration": 58,
+    "file": "/audio/first-light.flac",
+    "color": "#e6b96f"
+  }
+]

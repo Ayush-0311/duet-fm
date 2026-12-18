@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="line"><stop stop-color="#328b77"/><stop offset=".5" stop-color="#62f0c4"/><stop offset="1" stop-color="#3868b1"/></linearGradient>
+    <g id="wave" stroke="url(#line)" fill="none" stroke-width=".62" stroke-opacity=".42">
+    <path d="M-5 14 C88 93 130 -55 212 42 S315 22 365 8"/>
+    <path d="M-5 16 C88 89 130 -50 212 41 S315 25 365 9"/>
+    <path d="M-5 18 C88 85 130 -45 212 40 S315 28 365 10"/>
+    <path d="M-5 20 C88 81 130 -40 212 39 S315 31 365 11"/>
+    <path d="M-5 22 C88 77 130 -35 212 38 S315 34 365 12"/>
+    <path d="M-5 24 C88 73 130 -30 212 37 S315 37 365 13"/>
+    <path d="M-5 26 C88 69 130 -25 212 36 S315 40 365 14"/>
+    <path d="M-5 28 C88 65 130 -20 212 35 S315 43 365 15"/>
+    <path d="M-5 30 C88 61 130 -15 212 34 S315 46 365 16"/>
+    <path d="M-5 32 C88 57 130 -10 212 33 S315 49 365 17"/>
+    <path d="M-5 34 C88 53 130 -5 212 32 S315 52 365 18"/>
+    <path d="M-5 36 C88 49 130 0 212 31 S315 55 365 19"/>
+    <path d="M-5 38 C88 45 130 5 212 30 S315 58 365 20"/>
+    <path d="M-5 40 C88 41 130 10 212 29 S315 61 365 21"/>
+    <path d="M-5 42 C88 37 130 15 212 28 S315 64 365 22"/>
+    <path d="M-5 44 C88 33 130 20 212 27 S315 67 365 23"/>
+    <path d="M-5 46 C88 29 130 25 212 26 S315 70 365 24"/>
+    <path d="M-5 48 C88 25 130 30 212 25 S315 73 365 25"/>
+    <path d="M-5 50 C88 21 130 35 212 24 S315 76 365 26"/>
+    </g>
+  </defs>
+  <use href="#wave"/>
+  <use href="#wave" transform="rotate(180 180 180)"/>
+</svg>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f15"><meta name="description" content="Find music, play audio in the background and listen together in a private room.">
+  <title>Duet FM — Listening room</title>
+  <link rel="modulepreload" href="/app.js">
+  <link rel="modulepreload" href="/icons.js">
+  <link rel="preload" as="fetch" href="/tracks.json" crossorigin>
+  <link rel="icon" href="/duet.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/search.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/listening.css">
+</head>
+<body>
+<header class="mast"><div class="mast-inner">
+  <a class="brand" href="/" aria-label="Duet FM home"><img src="/duet.svg" alt="">duet<span>.fm</span></a>
+  <nav aria-label="Main navigation">
+<button id="discover" class="nav active"><i data-icon="home"></i>Home</button>
+<button id="search-tab" class="nav"><i data-icon="search"></i>Search</button>
+<button id="rooms-tab" class="nav"><i data-icon="users"></i>Rooms</button>
+<button id="library-tab" class="nav"><i data-icon="stack"></i>Library</button>
+</nav><div class="shortcuts"><div class="eyebrow">Your music</div>
+<button id="likes"><i data-icon="heart"></i>Liked tracks</button>
+<button id="history"><i data-icon="clock"></i>History</button>
+<button id="queue-nav"><i data-icon="queue"></i>Queue</button>
+<button id="prefs"><i data-icon="settings"></i>Settings</button>
+</div>
+  <button id="top-room" class="ghost"><i data-icon="users"></i><span>Join a room</span></button>
+<button id="profile" aria-label="Profile and settings"></button></div></header>
+<main class="wrap">
+  <section class="music-search" aria-label="Music search">
+    <h1 id="page-name">Home</h1>
+    <form id="music-form" role="search">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+      <input type="search" id="query" aria-label="Search songs and artists" placeholder="Search songs or artists" autocomplete="off" enterkeyhint="search" maxlength="120" required>
+      <button type="submit" class="primary lilac" id="search-submit">Search</button>
+    </form>
+    <div id="results" hidden>
+      <button class="icon" id="clear-search" aria-label="Close results"><i data-icon="close"></i></button>
+      <p role="status" id="search-status"></p>
+      <button type="button" id="retry-search" class="pill" hidden>Retry search</button>
+      <div id="filters" class="chips"></div><div id="matches"></div>
+      <section id="yt-results" aria-label="YouTube results" hidden></section>
+
+    </div>
+  </section>
+  <button hidden id="file-needed" class="pill">Choose a matching file to hear this room</button>
+  <div id="intro"></div><section class="feature-grid">
+    <div id="deck">
+      <div class="full-only deck-top">
+        <button class="icon" id="collapse" aria-label="Minimize player"><i data-icon="down"></i></button>
+        <div><span>Now playing</span><strong id="source-name">After Hours</strong></div>
+        <button class="icon" id="more" aria-label="More options"><i data-icon="more"></i></button>
+      </div>
+      <div class="media">
+        <img class="full-only" id="cover" alt="" src="/art/0.webp">
+        <div id="match-file" hidden>
+          <p>Choose your copy of the same audio file to join in sync. The music stays on your device.</p>
+          <button class="primary lilac" id="pick-match">Choose file</button>
+        </div>
+      </div>
+      <footer class="player" aria-label="Music player"><div class="player-inner">
+  <button class="now" id="expand" aria-label="Open Now Playing" aria-expanded="false"><img id="now-art" src="/art/0.webp" alt=""><div><strong id="now-title">Violet Hour</strong><span id="now-genre">Dream Pop</span></div><i data-icon="down"></i></button>
+  <div class="full-only metadata"><div><h2 id="song-name"></h2><p id="artist"></p></div><button class="icon" id="save-song" aria-label="Like track"><i data-icon="heart"></i></button></div>
+  <a class="full-only" id="credit" target="_blank" rel="noopener noreferrer" hidden></a>
+  <button class="full-only" id="listen"><i data-icon="headphones"></i><span id="listeners">Listen with a friend</span><b id="connection">Invite</b></button>
+  <div class="transport"><div class="transport-buttons"><button class="icon full-only" id="shuffle" aria-label="Shuffle" aria-pressed="false"><i data-icon="shuffle"></i></button><button class="icon" id="prev" aria-label="Previous track"><i data-icon="prev"></i></button><button class="player-play" id="play" aria-label="Play"><i data-icon="play"></i></button><button class="icon" id="next" aria-label="Next track"><i data-icon="next"></i></button><button class="icon full-only" id="repeat" aria-label="Repeat one" aria-pressed="false"><i data-icon="repeat"></i></button></div>
+    <div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Seek playback"><span id="total">0:00</span></div></div>
+  <div class="sound">
+    <span class="full-only device"><i data-icon="headphones"></i>This device</span><span class="quality"><i data-icon="wave"></i>Lossless</span><button class="icon" id="mute" aria-label="Mute"><i data-icon="volume"></i></button><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume">
+    <button class="icon full-only" id="invite" aria-label="Share room invite"><i data-icon="share"></i></button>
+    <button class="icon full-only" id="queue-button" aria-label="Show queue" aria-expanded="false" aria-controls="queue"><i data-icon="queue"></i></button>
+  </div>
+  <section class="full-only upcoming"><button id="show-queue" aria-controls="queue" aria-expanded="false">Up next<i data-icon="down"></i></button><div id="queue"></div></section>
+</div></footer>
+    </div>
+    <article class="hero">
+      <div class="hero-copy"><div class="eyebrow"><i data-icon="wave"></i>Featured mix</div>
+      <h2>After Hours</h2>
+      <p>Duet FM Originals <span>·</span> 6 tracks</p>
+      <div class="mix-actions"><button class="primary" id="mix"><i data-icon="play"></i>Play mix</button>
+      <button class="icon" id="mix-list" aria-label="View After Hours tracks"><i data-icon="queue"></i></button></div></div>
+    </article>
+    <aside id="rail"><article class="room-card" id="room-card"><div class="room-head"><span class="eyebrow"><i data-icon="radio"></i>Listening room</span><span class="room-status" id="room-status">Solo</span></div>
+      <div class="signal" aria-hidden="true"><div class="signal-line"></div><b class="signal-node"><i data-icon="headphones"></i></b><b class="signal-node second"><i data-icon="headphones"></i></b></div>
+      <h2 id="room-title">Listen together</h2><p id="room-detail">Share a link and control the music together.</p>
+      <div class="room-actions"><button class="primary lilac" id="room-primary"><i data-icon="plus"></i>Create room</button><button class="ghost" id="room-secondary">Join room</button></div>
+    </article>
+    <div id="rail-queue"></div></aside>
+  </section>
+  <section id="shelves"></section>
+  <div class="android-download"><img src="/duet.svg" alt=""><div><strong>Duet FM Lab for Android</strong><span>Use Lab 3.0 or newer. Paste the full invite in Join a room for encrypted chat.</span></div></div>
+  <section class="collection" id="collection" aria-labelledby="collection-name">
+      <div class="collection-heading"><div><div class="eyebrow"><i data-icon="stack"></i>Duet FM Originals</div><h2 id="collection-name">Track collection</h2></div>
+      <div class="count" id="count"></div></div>
+    <div class="track-header"><span>#</span><span>Track</span><span class="genre">Genre</span><span class="duration"><i data-icon="clock"></i><span class="sr">Duration</span></span><span></span></div>
+    <div id="tracks" aria-live="off"></div>
+  </section>
+  <details class="terms"><summary>Music sources &amp; privacy</summary>
+    <p>Rooms use temporary guest names. Share a code for music or a private link for music and encrypted chat. Only share the full invite with trusted friends. End room or the last leave removes the room from the active database. Inactive rooms expire after three minutes. Profile, likes and playlists are session-only. History is off by default.</p>
+    <p>Search terms may go to Apple's iTunes catalogue and Google's YouTube Data API. These lookups omit your room details. YouTube thumbnails load from Google. YouTube Music and Apple Music links open outside the listening room. See the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a> and <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>
+    <p>Audio comes from Duet FM, Audius, Jamendo and public-domain recordings on Wikimedia Commons. JioSaavn is on by default. Searches and song IDs go to the unofficial provider api-jio-saavan.vercel.app. Turn it off in Profile &amp; settings. Search availability varies by provider. The service shares titles, track IDs, queue order and playback position with your room.</p>
+    <p>For device tracks, each listener picks the same file. Only the duration and file fingerprint are shared with the room. Audio files stay on your device.</p>
+  </details>
+</main>
+<dialog id="sheet" aria-labelledby="panel-title"><button id="dismiss" class="close icon" aria-label="Close panel"><i data-icon="close"></i></button><h2 id="panel-title" tabindex="-1"></h2><div id="panel"></div></dialog>
+<dialog id="options"><button class="close icon" aria-label="Close options"><i data-icon="close"></i></button><h2>Now playing</h2>
+  <button id="find"><i data-icon="search"></i>Search songs</button>
+  <button id="change-room"><i data-icon="users"></i><span>Join a room</span></button>
+  <button id="to-list"><i data-icon="plus"></i>Add to playlist</button>
+<button id="open-chat"><i data-icon="chat"></i>Room & chat</button>
+<button id="play-settings"><i data-icon="settings"></i>Sound & sleep timer</button>
+<button id="lyrics"><i data-icon="wave"></i>Synced lyrics</button>
+
+</dialog>
+<dialog id="catalog-dialog" aria-labelledby="catalog-name">
+  <form method="dialog">
+    <span class="eyebrow">Optional source</span>
+    <h2 id="catalog-name">JioSaavn · Unofficial</h2>
+    <p>This device sends search terms and song IDs to a community API at api-jio-saavan.vercel.app. Audio and covers load directly from the provider. Room codes stay with Duet FM.</p>
+    <p>JioSaavn restricts unofficial access. Tracks may change or stop working. Only use music you have permission to play. Everyone in the room chooses for their own device.</p>
+    <button value="cancel" class="pill">Cancel</button>
+    <button value="enable" class="primary lilac">Enable on this device</button>
+  </form>
+</dialog>
+<dialog id="room-dialog"><button class="close icon" id="close" aria-label="Close"><i data-icon="close"></i></button><span class="dialog-icon"><i data-icon="radio"></i></span><h2 id="dialog-title">Join a room</h2><p id="dialog-copy">Enter the six-character code from your friend.</p>
+<a id="open-android" hidden>Open room in Android app</a><form id="join-form"><label for="code">Room code or private link</label><input id="code" maxlength="512" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" required><button class="primary lilac" type="submit">Join room</button></form>
+<div id="share-box" hidden><label for="link">Invite link</label><input id="link" readonly><button class="primary lilac" id="copy"><i data-icon="link"></i>Copy invite link</button><div id="qr"></div><a id="whatsapp" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></div>
+<p id="form-error" role="alert"></p></dialog>
+<div role="status" id="toast"></div>
+<audio id="audio" preload="metadata" playsinline></audio><script type="module" src="/app.js"></script>
+</body></html>
