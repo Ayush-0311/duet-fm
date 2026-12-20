@@ -24,13 +24,13 @@ const savedArray=key=>{const values=read(key,[]);return Array.isArray(values)?va
 const catalogId=id=>Number.isInteger(id)&&id>=0&&id<6||isAudio(id);
 let tracks = [], track = -1, liked = new Set(savedArray("duet-likes").filter(catalogId));
 let room = null, joining = false, needsTap = false, dragging = false;
-let toastTimer, lastSync = 0, shareOrigin = location.origin;
+let toastTimer, lastSync = 0, shareOrigin = "https://duet-fm.pages.dev";
 let watchController, watchTimer, session = 0, writing = false, latestAction = null;
 let invitePreview, catalogReady, loading = false;
 let positionAt = 0, studio, nativeTime=0, nativeStamp=0, nativeRunning=false;
 const native=!!window.duetNative;
 const release=(native?window.prompt("duet-version","read"):"")?.split("|")||[];
-const build=Number(release[0])||18,version=release[1]||"3.2.7";
+const version=release[1]||"3.2.8";
 const clock=roomClock();
 const roomPosition=()=>clock.position(room,performance.now());
 let calibrated=-Infinity,calibrating,preparing=false;
@@ -921,7 +921,13 @@ function showDialog(mode,code=""){
   $("dialog-title").textContent=share?"Invite a friend":"Join a room";
   $("dialog-copy").textContent=share?(vault.fragment(room.code)?"Share this link privately for music and encrypted chat. Code "+room.code+" gives music access only.":"Music only · "+room.code+". Ask the host for the private chat link."):"Paste the private invite link for chat, or enter six characters for music only.";
   $("join-form").hidden=share; $("share-box").hidden=!share;
-  if(share){$("link").value=isLab(track)?"duetlab://room/"+room.code+"?v="+build:shareOrigin+"/?room="+room.code;$("link").value+=vault.fragment(room.code);studio?.invite($("link").value);}
+  if(share){
+    const url=new URL("/",shareOrigin);
+    url.searchParams.set("room",room.code);
+    if(isLab(track))url.searchParams.set("app","1");
+    $("link").value=url.href+vault.fragment(room.code);
+    studio?.invite($("link").value);
+  }
   else $("code").value=code;
   $("open-android").hidden=native || share || !/^[A-HJ-NP-Z2-9]{6}$/.test(code);
   if (!$("open-android").hidden) $("open-android").href="duetlab://room/"+code+(pendingInvite.code===code&&pendingInvite.secret?"#k="+pendingInvite.secret:"");

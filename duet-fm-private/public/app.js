@@ -24,7 +24,7 @@ const savedArray=key=>{const values=read(key,[]);return Array.isArray(values)?va
 const catalogId=id=>Number.isInteger(id)&&id>=0&&id<6||isAudio(id);
 let tracks = [], track = -1, liked = new Set(savedArray("duet-likes").filter(catalogId));
 let room = null, joining = false, needsTap = false, dragging = false;
-let toastTimer, lastSync = 0, shareOrigin = location.origin;
+let toastTimer, lastSync = 0, shareOrigin = location.protocol==="https:"?"https://duet-fm.pages.dev":location.origin;
 let watchController, watchTimer, session = 0, writing = false, latestAction = null;
 let invitePreview, catalogReady, loading = false;
 let positionAt = 0, studio, nativeTime=0, nativeStamp=0, nativeRunning=false;
@@ -953,7 +953,13 @@ function showDialog(mode,code=""){
   $("dialog-title").textContent=share?"Invite a friend":"Join a room";
   $("dialog-copy").textContent=share?(vault.fragment(room.code)?"Share this link privately for music and encrypted chat. Code "+room.code+" gives music access only.":"Music only · "+room.code+". Ask the host for the private chat link."):"Paste the private invite link for chat, or enter six characters for music only.";
   $("join-form").hidden=share; $("share-box").hidden=!share;
-  if(share){$("link").value=shareOrigin+"/?room="+room.code;$("link").value+=vault.fragment(room.code);studio?.invite($("link").value);}
+  if(share){
+    const url=new URL("/",shareOrigin);
+    url.searchParams.set("room",room.code);
+    if(String(track).startsWith("local:64756574666d2d6c61622d6e6577706970652d7631"))url.searchParams.set("app","1");
+    $("link").value=url.href+vault.fragment(room.code);
+    studio?.invite($("link").value);
+  }
   else $("code").value=code;
   $("open-android").hidden=share || !/^[A-HJ-NP-Z2-9]{6}$/.test(code);
   if (!$("open-android").hidden) $("open-android").href="duetlab://room/"+code+(pendingInvite.code===code&&pendingInvite.secret?"#k="+pendingInvite.secret:"");
@@ -962,7 +968,7 @@ function showDialog(mode,code=""){
 }
 function address(){
   const url=new URL(location.href);
-  url.searchParams.delete("room");url.hash="";
+  url.searchParams.delete("room");url.searchParams.delete("app");url.hash="";
   history.replaceState(null,"",url);
 }
 function leave(stopped=false,ended=false) {
@@ -1157,9 +1163,16 @@ window.addEventListener("pageshow", event => { if (event.persisted) refreshRoom(
 
 let pendingInvite=inviteParts(location.href);
 const invite=pendingInvite.code;
+const appInvite=new URL(location.href).searchParams.get("app")==="1";
 if(invite||location.hash)address();
 const warmup = invite && preview(invite);
-if (invite) showDialog("join", invite);
+if (invite) {
+  showDialog("join",invite);
+  if(appInvite){
+    $("dialog-copy").textContent="This song plays in the Duet FM Android app. Open it below to listen together, or join here for room controls.";
+    $("open-android").classList.add("primary","lilac");
+  }
+}
 catalogReady = fetch("/tracks.json").then(response => {
   if (!response.ok) throw Error("Library unavailable");
   return response.json();

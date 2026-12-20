@@ -20,7 +20,7 @@ const hits=q=>fs.readFileSync("build/"+q.replace(/[^a-z]/gi,"")+".tsv","utf8").t
    if(k==="duet-members")window.events.push(JSON.parse(v));
    if(k==="duet-lab"){if(v!=="read")on=v==="on";return on?"on":"off"}
    if(k==="duet-stats")return "{}";
-   if(k==="duet-version")return "17|3.2.6";
+   if(k==="duet-version")return "19|3.2.8";
    if(k==="duet-restore")return "{}";
    if(k==="duet"){
     const d=JSON.parse(v);
@@ -92,8 +92,8 @@ const hits=q=>fs.readFileSync("build/"+q.replace(/[^a-z]/gi,"")+".tsv","utf8").t
  await a.waitForFunction(()=>sent.at(-1)?.position>=25);
  await a.click("#dismiss");console.log("Matched synced lyrics and seek OK");
  await a.click("#invite");await a.waitForSelector("#link");const url=await a.inputValue("#link");await a.click("#close");
- assert.match(url,/^duetlab:\/\/room\/[A-Z2-9]{6}\?v=17#k=[A-Za-z0-9_-]{43}$/);
- await b.goto(base+"/?room="+new URL(url).pathname.slice(-6)+new URL(url).hash);await b.click("#join-form button");
+ assert.match(url,/^https:\/\/duet-fm\.pages\.dev\/\?room=[A-Z2-9]{6}&app=1#k=[A-Za-z0-9_-]{43}$/);
+ await b.goto(base+new URL(url).search+new URL(url).hash);await b.click("#join-form button");
  if(process.env.TEST_CONSENT){
    await b.waitForSelector("#pick-match");await b.click("#pick-match");
    await b.click("#lab-enable");console.log("Guest opt-in OK");
@@ -158,7 +158,7 @@ const hits=q=>fs.readFileSync("build/"+q.replace(/[^a-z]/gi,"")+".tsv","utf8").t
  await b.waitForFunction(()=>!document.querySelector("#messages")&&!document.querySelector("dialog[open]"));
  await a.waitForFunction(()=>document.querySelectorAll("#people .person").length===1);
  assert(await a.locator("#messages").innerText().then(t=>t.includes("Room test")));
- await b.goto(base+"/?room="+new URL(url).pathname.slice(-6)+new URL(url).hash);await b.click("#join-form button");
+ await b.goto(base+new URL(url).search+new URL(url).hash);await b.click("#join-form button");
  await a.waitForFunction(()=>document.querySelectorAll("#people .person").length===2);
  await b.evaluate(()=>document.querySelector("#open-chat").click());
  await b.waitForSelector(".chat-empty");

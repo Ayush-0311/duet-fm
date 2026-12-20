@@ -656,7 +656,9 @@ export function setupStudio(api){
   function invite(url){
     const code=qr(0,"M");code.addData(url);code.make();
     const img=new Image();img.src=code.createDataURL(4,16);img.alt="Scan to join";
-    $("qr").replaceChildren(img);$("whatsapp").href="https://wa.me/?text="+encodeURIComponent("Listen together on Duet FM · music code "+state().room.code);$("whatsapp").textContent="Share music code on WhatsApp";
+    $("qr").replaceChildren(img);
+    $("whatsapp").href="https://wa.me/?text="+encodeURIComponent("Listen together on Duet FM · "+url.split("#")[0]);
+    $("whatsapp").textContent="Share music-only link on WhatsApp";
   }
   async function social(op="hello",value){
     try{
