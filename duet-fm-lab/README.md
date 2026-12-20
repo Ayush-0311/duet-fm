@@ -1,16 +1,14 @@
-# Duet FM 3.2.1 for Android
+# Duet FM 3.2.9 for Android
 
-This build uses the room service at https://duet-fm-together.marvelousverbena512.chatgpt.site. It updates the previous Lab package in place on Android 8 and newer. For coordinated starts everyone in the room should use 3.2.1 or later. An older listener may disable the shared countdown. Rooms on older sites are separate.
+Install the update on each phone, then create a fresh room. Android 8 and newer can install this update over the previous signed release. The player connects directly to https://duet-fm.pages.dev/ for rooms and the web catalogue. Rooms from 3.2.8 and earlier remain on a separate server.
 
-## Room updates in 3.2.1
+## Listening rooms
 
-When the host chooses Leave, the remaining listeners can control the music. The room lock stays in place and ownership stays with the host. Leaving during a pending start releases that listener's wait. A queue edit keeps the current song's start time.
-
-The APK connects to the existing public server. The updated server code remains local. With the existing server, the app releases playback controls before leaving and sends queue edits after a scheduled start. Keep both phones online and use Leave in the app. Losing connectivity or force-stopping the app can prevent delivery. On the new local server, room departure updates membership and the playback schedule in one transaction.
+Use Leave to exit without stopping other listeners, or End room to close the room for everyone. The server deletes the active room row when the host ends the room or the last member leaves. A disconnected phone may need to time out. Cloudflare D1 backups may retain previous room state for up to seven days on the Free plan.
 
 ## Audio playback
 
-Version 3.2.1 uses AndroidX Media3 ExoPlayer 1.11.1 for online, device and bundled music. The service retains lock-screen controls and manages audio focus. Online playback targets a 24–65 second forward buffer with a 1.8 second initial threshold and a 3.5 second rebuffer threshold. Availability depends on the network and source. Recovery uses a temporary in-memory playhead checkpoint. An explicit seek still moves the playhead. Solo settings changes no longer move a playing track to a stale UI position. Rooms use small speed corrections with pitch preserved. A larger gap after a stall can require a seek.
+The player uses AndroidX Media3 ExoPlayer 1.11.1 for online, device and bundled music. The service retains lock-screen controls and manages audio focus. Online playback targets a 24–65 second forward buffer with a 1.8 second initial threshold and a 3.5 second rebuffer threshold. Availability depends on the network and source. Recovery uses a temporary in-memory playhead checkpoint. An explicit seek still moves the playhead. Solo settings changes no longer move a playing track to a stale UI position. Rooms use small speed corrections with pitch preserved. A larger gap after a stall can require a seek.
 
 When a track is already playing, room creation shares the sampled playhead and clock without interrupting the host. In compatible rooms the players prepare the next track or resume from pause, report readiness and use a common start time. A timeout keeps one slow or disconnected device from blocking everyone. The player smooths small drift, including recovery after a Bluetooth switch.
 
@@ -61,8 +59,8 @@ Set SLOW_JOIN=1 to delay guest registration by 1.8 seconds during privacy-settin
 
 The Android tests include real Media3 with bundled FLAC, service play/pause and track changes, and a loopback FLAC server that returns HTTP 503 on the first request. Further timing, route changes, background events and stalls use a simulated decoder. Browser room checks use simulated phone clients. These checks cannot establish actual Bluetooth audio quality, OEM battery management or physical lock-screen behavior.
 
-The release used Android signature schemes v2 and v3 and matched the 3.2.0 signing certificate. APK SHA-256 is D57A5687AEF8942113239DB67D31FC21784CBB3CFA4056A25C09D58D0929787A.
+This release uses Android signature schemes v2 and v3 and matches the 3.2.8 signing certificate. APK SHA-256 is 3325dce8472bba12ab0d5ad74d87ef83f2a01a0bda575f6a84667f153fc550fd.
 
 ## Third-party components
 
-[NewPipeExtractor v0.27.1](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) is a GPL-3.0 library. Its license is included in LICENSE-NewPipe.txt. Gradle fetches this and other dependencies listed in build.gradle. The QR generator retains its upstream notice in assets/ui/qr.js. This private test package does not grant rights to third-party music, artwork or distribution. Before sharing or publishing builds, review the applicable licenses, including corresponding source obligations, and provider terms.
+[NewPipeExtractor v0.27.1](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) is a GPL-3.0 library. Its license is included in LICENSE-NewPipe.txt. Gradle fetches this and other dependencies listed in build.gradle. The QR generator retains its upstream notice in assets/ui/qr.js. This package does not grant rights to third-party music, artwork or distribution. Before sharing or publishing builds, review the applicable licenses, including corresponding source obligations, and provider terms.

@@ -1,5 +1,5 @@
 const {chromium}=require("playwright"),fs=require("node:fs"),assert=require("node:assert/strict");
-const base=process.env.DUET_URL||"https://duet-fm-together.marvelousverbena512.chatgpt.site";
+const base=process.env.DUET_URL||"https://duet-fm.pages.dev";
 const hits=q=>fs.readFileSync("build/"+q.replace(/[^a-z]/gi,"")+".tsv","utf8").trim().split(/\r?\n/).map(l=>{
  const [id,d,v,title,artist]=l.split("\t");return {id,duration:Number(d),channelVerified:v==="true",title,artist};
 });
@@ -20,7 +20,7 @@ const hits=q=>fs.readFileSync("build/"+q.replace(/[^a-z]/gi,"")+".tsv","utf8").t
    if(k==="duet-members")window.events.push(JSON.parse(v));
    if(k==="duet-lab"){if(v!=="read")on=v==="on";return on?"on":"off"}
    if(k==="duet-stats")return "{}";
-   if(k==="duet-version")return "19|3.2.8";
+   if(k==="duet-version")return "20|3.2.9";
    if(k==="duet-restore")return "{}";
    if(k==="duet"){
     const d=JSON.parse(v);

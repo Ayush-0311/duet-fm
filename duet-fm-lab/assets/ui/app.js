@@ -30,7 +30,7 @@ let invitePreview, catalogReady, loading = false;
 let positionAt = 0, studio, nativeTime=0, nativeStamp=0, nativeRunning=false;
 const native=!!window.duetNative;
 const release=(native?window.prompt("duet-version","read"):"")?.split("|")||[];
-const version=release[1]||"3.2.8";
+const version=release[1]||"3.2.9";
 const clock=roomClock();
 const roomPosition=()=>clock.position(room,performance.now());
 let calibrated=-Infinity,calibrating,preparing=false;

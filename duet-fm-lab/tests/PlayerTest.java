@@ -34,6 +34,9 @@ public class PlayerTest {
    assertTrue(h.visible);
    assertEquals("Duet FM",h.getApplicationInfo().loadLabel(h.getPackageManager()).toString());
    assertTrue(h.web.getUrl().startsWith(Music.SITE));
+   assertEquals("https://duet-fm.pages.dev",Music.SITE);
+   assertTrue(Studio.own(android.net.Uri.parse(Music.SITE+"/?room=ABCD23")));
+   assertFalse(Studio.own(android.net.Uri.parse(Music.SITE+".example.org/")));
    assertEquals("ABCD23",h.invite(new Intent().setData(android.net.Uri.parse("duetlab://room/ABCD23"))));
    assertEquals("",h.invite(new Intent().setData(android.net.Uri.parse("duetfm://room/ABCD23"))));
  }

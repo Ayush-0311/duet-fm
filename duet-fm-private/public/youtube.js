@@ -13,7 +13,9 @@ function label(tag,text){
   el.textContent=text.replace(/&(quot|amp|apos|lt|gt|#39|#039);/g,(_,k)=>entities[k]);
   return el;
 }
+let disabled=false;
 export async function searchYoutube(panel,value,submit,signal){
+  if(disabled)return;
   // One lookup after typing settles. Abandon stale responses even after parsing.
   if(!submit)await new Promise(done=>setTimeout(done,900));
   if(signal.aborted)return;
@@ -25,7 +27,9 @@ export async function searchYoutube(panel,value,submit,signal){
       signal:AbortSignal.any([signal,AbortSignal.timeout(6000)]),credentials:"omit"
     });
     if(!response.ok)throw Error();
-    items=(await response.json()).items;
+    const result=await response.json();
+    if(result.disabled){disabled=true;panel.hidden=true;return;}
+    items=result.items;
     if(!items.length)message="No music matches on YouTube.";
   }catch{
     message="YouTube results unavailable right now.";

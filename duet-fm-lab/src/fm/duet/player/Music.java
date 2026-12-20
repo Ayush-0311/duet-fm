@@ -13,7 +13,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class Music {
-    static final String SITE="https://duet-fm-together.marvelousverbena512.chatgpt.site", API="https://api.audius.co/v1/tracks/";
+    static final String SITE="https://duet-fm.pages.dev", API="https://api.audius.co/v1/tracks/";
     static final Handler main=new Handler(Looper.getMainLooper());
     static final ExecutorService net=Executors.newFixedThreadPool(5), art=Executors.newFixedThreadPool(3);
     static final LruCache<String,Bitmap> cache=new LruCache<>(15);

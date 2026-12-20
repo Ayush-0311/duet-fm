@@ -2,9 +2,9 @@
 
 Duet FM lets friends listen to music together in a room. Share the invite link, then use either device to pause or change songs when everyone has playback controls.
 
-[Open the web player](https://duet-fm.pages.dev/) · [Download Android 3.2.8](https://github.com/Ayush-0311/duet-fm/releases/download/v3.2.8/DuetFM-3.2.8.apk)
+[Open the web player](https://duet-fm.pages.dev/) · [Download Android 3.2.9](https://github.com/Ayush-0311/duet-fm/releases/download/v3.2.9/DuetFM-3.2.9.apk)
 
-The APK requires Android 8 or later. Anyone can download it without a GitHub account. Install over 3.2.7 to share Cloudflare links. Use Copy link or the QR code privately for encrypted chat. The WhatsApp button shares a music-only link. Some tracks require the Android app.
+The APK requires Android 8 or later. Anyone can download it without a GitHub account. Update every phone and create a new room. Earlier releases connect to a different room service. Use Copy link or the QR code privately for encrypted chat. The WhatsApp button shares a music-only link. Some tracks require the Android app.
 
 ## Source
 
@@ -13,11 +13,23 @@ The APK requires Android 8 or later. Anyone can download it without a GitHub acc
 
 Keep these folders side by side for the room tests. The installed Android app uses the hosted room API configured in `Music.java`. Starting a local web server leaves that endpoint unchanged.
 
-## Cloudflare Pages
+## Cloudflare Pages and D1
 
-The web player and Android share links under `https://duet-fm.pages.dev/`. Pages serves the player and audio assets. Its two API routes forward to the existing Duet FM backend so older installations can join the same rooms. Keep that service running.
+Pages serves the player and audio assets. The Pages Worker handles search and rooms directly. D1 holds temporary room state, including encrypted chat. Ending a room or having the last member leave removes the active row. Rooms expire after three minutes without activity. The room API and a scheduled Worker clean up expired rows. [D1 backups](https://developers.cloudflare.com/d1/reference/time-travel/) can retain older data for seven days on Free.
 
-In a clean checkout, run `node scripts/build-pages.mjs` from `duet-fm-private/`. Only `dist/pages` is the upload directory for Pages. The build includes the range-playback audio parts, routing rules and Worker.
+For your own deployment, use Node.js 22.13 or later and a Cloudflare account. Create a Pages project and a D1 database named duet-fm-rooms. Set DUET_D1_ID in the build environment to the database UUID. Change the project names in scripts/build-pages.mjs and the public origin in both clients if you use another domain. From the repository root, run
+
+```sh
+cd duet-fm-private
+npm ci
+node scripts/build-pages.mjs
+npx wrangler d1 execute duet-fm-rooms --config dist/duet-cloudflare/wrangler.jsonc --remote --file cloudflare/rooms.sql
+cd dist/duet-cloudflare
+npx wrangler pages deploy site --project-name duet-fm --branch main
+npx wrangler deploy --config cleanup.jsonc
+```
+
+Upload only the generated site folder to Pages. Keep the sibling config files outside the public directory. The second Worker runs every five minutes and needs Workers initialized on the account. Configure JAMENDO_CLIENT_ID and optionally YOUTUBE_API_KEY as Pages secrets before deploying. Omitting the YouTube key disables extra web results. Search and streaming depend on the external providers. The [Workers](https://developers.cloudflare.com/pages/functions/pricing/) and [D1](https://developers.cloudflare.com/d1/platform/pricing/) free quotas apply.
 
 ## Run the web player locally
 

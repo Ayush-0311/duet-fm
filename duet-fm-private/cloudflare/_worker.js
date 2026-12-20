@@ -1,46 +1,53 @@
-// Keep existing rooms usable by older Android clients. Only these two API
-// routes may reach the shared service. Never forward cookies or credentials.
-const origin="https://duet-fm-together.marvelousverbena512.chatgpt.site";
+import {roomApi} from "../lib/room-api.mjs";
+import {musicSearch} from "../lib/music-search.mjs";
+import tracks from "../public/tracks.json";
+
+const durations=tracks.map(t=>t.duration);
+const fail=(error,status)=>Response.json({error},{status,headers:{"Cache-Control":"no-store"}});
+const maxRoomBytes=524288;
+
+// Only the Pages Function can access the room binding and provider secrets.
 export default {
   async fetch(request,env){
-    const {pathname,search}=new URL(request.url);
-    if(!pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
-    const rooms=pathname==="/api/rooms";
-    if(!rooms&&pathname!=="/api/search")return new Response(null,{status:404});
-    const post=request.method==="POST";
-    if(request.method!=="GET"&&!(rooms&&post))return new Response(null,{status:405});
-    const headers=new Headers();
-    if(rooms){
-      const key=request.headers.get("x-duet-key");
-      if(key)headers.set("X-Duet-Key",key);
-      if(post){
-        if(request.headers.get("content-type")?.split(";")[0]!=="application/json")
-          return new Response(null,{status:415});
-        headers.set("Content-Type","application/json");
-      }
-    }else if(request.headers.has("range"))headers.set("Range",request.headers.get("range"));
+    const url=new URL(request.url);
+    const path=url.pathname;
+    if(!path.startsWith("/api/"))return env.ASSETS.fetch(request);
     try{
-      const result=await fetch(origin+pathname+search,{
-        method:request.method,headers,body:post?request.body:undefined,redirect:"manual",
-        cache:"no-store",signal:request.signal
-      });
-      if(result.status>=300&&result.status<400){
-        if(rooms||new URL(request.url).searchParams.get("mode")!=="stream")
-          throw Error("Unexpected redirect");
-        const media=new URL(result.headers.get("location"));
-        if(media.protocol!=="https:"||media.username||media.password||media.port||
-           !(media.hostname==="upload.wikimedia.org"||media.hostname==="jamendo.com"||
-             media.hostname.endsWith(".jamendo.com")))throw Error("Unknown media host");
-        return new Response(null,{status:302,headers:{Location:media.href,
-          "Referrer-Policy":"no-referrer","Cache-Control":"no-store"}});
-      }
-      const out=new Headers({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
-      for(const name of ["Content-Type","Content-Range","Accept-Ranges","Retry-After"]){
-        if(result.headers.has(name))out.set(name,result.headers.get(name));
-      }
-      return new Response(result.body,{status:result.status,headers:out});
+      let reply;
+      if(path==="/api/rooms"){
+        if(!env.DB)return fail("Room storage is unavailable.",503);
+        if(request.method==="POST"){
+          const size=request.headers.get("Content-Length");
+          if(size!==null&&Number(size)>maxRoomBytes)return fail("Room update too large.",413);
+          if(size===null&&request.body){
+            const reader=request.body.getReader(),chunks=[];
+            let bytes=0;
+            while(true){
+              const {value,done}=await reader.read();
+              if(done)break;
+              bytes+=value.byteLength;
+              if(bytes>maxRoomBytes){await reader.cancel();return fail("Room update too large.",413);}
+              chunks.push(value);
+            }
+            request=new Request(url.href,{method:"POST",headers:request.headers,signal:request.signal,body:new Blob(chunks)});
+          }
+        }
+        const db={first:(sql,args)=>env.DB.prepare(sql).bind(...args).first()};
+        reply=await roomApi(request,db,durations);
+      }else if(path==="/api/search"){
+        if(request.method!=="GET")return fail("GET required.",405);
+        reply=url.searchParams.get("mode")==="youtube"&&!env.YOUTUBE_API_KEY
+          ?Response.json({items:[],disabled:true})
+          :await musicSearch(url.href,env.JAMENDO_CLIENT_ID,tracks,env.YOUTUBE_API_KEY);
+      }else return fail("Unknown route.",404);
+      const response=new Response(reply.body,reply);
+      response.headers.set("Cache-Control","no-store");
+      response.headers.set("X-Duet-Backend","cloudflare-d1");
+      response.headers.set("Referrer-Policy","no-referrer");
+      response.headers.set("X-Content-Type-Options","nosniff");
+      return response;
     }catch{
-      return Response.json({error:"Duet FM is temporarily unavailable."},{status:502,headers:{"Cache-Control":"no-store"}});
+      return fail("Duet FM is temporarily unavailable.",503);
     }
   }
 };
