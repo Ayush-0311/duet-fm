@@ -57,6 +57,15 @@ function compact(rows,durations,large=false){
     artist:String(t.artist||"").slice(0,100),duration:Math.min(86400,Math.max(0,Number(t.duration)||0))}));
 }
 const lifetime=180000;
+// Both Android and the web player give a watch 9.5s, including the network.
+// Keep a margin for a slow D1 round trip and the return trip to the phone.
+// Other instances cannot wake our in-memory listeners. At 250ms there are
+// at most 28 regular rechecks per watch, below the Free D1 limit of 50.
+const watchMs=7000,checkMs=250;
+// A missing room returns a row with a null code. An unchanged room returns
+// no row at all, so idle checks never download the whole chat and queue.
+const changedRoom=`SELECT r.* FROM (SELECT 1) LEFT JOIN rooms r ON r.code=?
+  WHERE r.revision IS NOT ? OR json_extract(r.social,'$.version') IS NOT ?`;
 let nextSweep=0;
 export async function purgeExpired(db,now=Date.now()){
   // Never use the advancing music clock as proof of a listener.
@@ -93,9 +102,12 @@ export async function roomApi(request, db, durations) {
   }else if(request.method!=="GET")return error("Unsupported method.",405);
   const code=String(data?.code??params.get("code")??"").trim().toUpperCase();
   const onlyAudio=list=>(list||[]).filter(t=>trackLength(t?.id,durations)>0);
-  const read=async()=>{
-    let row=await db.first("SELECT * FROM rooms WHERE code=?",[code]);
-    if(!row)return null;
+  const read=async(previous,version)=>{
+    let row=previous
+      ?await db.first(changedRoom,[code,previous.revision,version])
+      :await db.first("SELECT * FROM rooms WHERE code=?",[code]);
+    if(!row)return previous||null;
+    if(!row.code)return null;
     // Reclaim abandoned sessions on access. A brief connection loss is not a leave.
     const prior=JSON.parse(row.social||"{}");
     if(Date.now()-(prior.lastSeen||row.updatedAt)>=lifetime){
@@ -209,7 +221,8 @@ export async function roomApi(request, db, durations) {
         if(removed)wake(code);
         return json({closed:true});
       }
-      if(!s.sessionChat){
+      const migrating=!s.sessionChat;
+      if(migrating){
         s.sessionChat=true;
         s.chat=s.chat.map((m,i)=>({...m,seq:i+1}));
         s.seq=s.chat.length;
@@ -228,6 +241,18 @@ export async function roomApi(request, db, durations) {
       if(!["hello","leave","lock","controls","vote","add","remove","chat"].includes(op))return error("Invalid room action.");
       let controls=row.controls,lock=row.locked;
       const active=present(s),previous=active.find(m=>m.id===me);
+      // A routine foreground hello refreshes liveness only. Keep the member's
+      // slot, chat boundary and version. Real roster or pick changes still wake
+      // every listener. Retry against a fresh snapshot if another writer won.
+      const picks=compact(data.picks,durations)?.slice(0,3)||[];
+      if(op==="hello"&&!migrating&&previous&&active.length===s.members.length&&
+         previous.sync===+(data.syncMode===1)&&JSON.stringify(previous.picks)===JSON.stringify(picks)){
+        previous.seen=s.lastSeen;
+        const updated=await db.first("UPDATE rooms SET social=? WHERE code=? AND social IS ? AND revision=? RETURNING *",
+          [JSON.stringify(s),code,row.social,row.revision]);
+        if(updated)return json(snapshot(updated));
+        row=await read();continue;
+      }
       const wasMember=s.members.some(m=>m.id===me);
       if(op==="chat"&&!previous)return error("Join the room to send a message.",403);
       s.members=active.filter(m=>m.id!==me);
@@ -241,7 +266,7 @@ export async function roomApi(request, db, durations) {
       if(op!=="leave"){
         if(s.members.length>=16&&!host(row))return error("Room is full.",403);
         s.members.push({id:me,name,photo,seen:Date.now(),host:host(row),sync:op==="hello"?+(data.syncMode===1):previous?.sync||0,
-          joined:previous?.joined||s.version+1,from:previous?.from||s.seq+1,picks:compact(data.picks,durations)?.slice(0,3)||[]});
+          joined:previous?.joined||s.version+1,from:previous?.from||s.seq+1,picks});
       }else if(s.admitted)s.admitted=s.admitted.filter(id=>id!==me);
       if(op==="lock"||op==="controls"){
         if(!host(row))return error("Only the host can change this.",403);
@@ -327,16 +352,29 @@ export async function roomApi(request, db, durations) {
     return allowed(newer)?json(snapshot(newer),409):locked();
   }
   const since=Number(params.get("since")),started=Date.now();
+  let version=social(row).version;
   while(true){
-    if(!row)return ended();
-    if(!allowed(row))return locked();
     const left=row.playing&&!row.videoId?(durations[row.track]-position(row))*1000:Infinity;
     if(left<=0){row=await advance(row);break;}
-    const delay=Math.min(450,left,4500+started-Date.now());
+    const remaining=watchMs+arrived-Date.now();
+    const delay=Math.min(checkMs,left,remaining);
     if(request.signal.aborted||row.revision!==since||delay<=0||
-      (params.has("version")&&social(row).version!==Number(params.get("version"))))break;
+      (params.has("version")&&version!==Number(params.get("version"))))break;
     await waitForChange(code,request.signal,delay);
-    row=await read();
+    if(request.signal.aborted)break;
+    // Always refresh the full row at timeout or track end, including silent
+    // heartbeats and partial readiness updates that don't bump a version.
+    const prior=row;
+    row=await read(delay===checkMs&&delay<remaining&&delay<left&&Number.isSafeInteger(version)?row:null,version);
+    // A D1 round trip itself can cross the deadline. Never finish a watch
+    // with the cached member timestamps or a stale readiness gate.
+    if(row===prior&&(Date.now()-arrived>=watchMs||
+       (row.playing&&!row.videoId&&position(row)>=durations[row.track])))row=await read();
+    if(!row)return ended();
+    if(row!==prior){
+      if(!allowed(row))return locked();
+      version=social(row).version;
+    }
   }
   if(!row)return ended();
   return allowed(row)?json(snapshot(row,{heldMs:Date.now()-started})):locked();

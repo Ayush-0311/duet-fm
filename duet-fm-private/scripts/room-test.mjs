@@ -65,12 +65,15 @@ test("room permissions, votes and concurrent playlist edits",async()=>{
   await call("b",code,403);
 });
 test("two clients finishing the same online track advance once",async()=>{
-  const {code,revision}=await call("a",{action:"create",track:queue[3].id,position:0,playing:true,queue},201);
+  // Give the online song a real successor. Finishing the last song stops.
+  const order=[queue[3],...queue.slice(0,3)];
+  const {code,revision}=await call("a",{action:"create",track:queue[3].id,position:0,playing:true,queue:order},201);
   const command={action:"advance",code,revision,track:queue[3].id};
   const replies=await Promise.all(["a","b"].map(id=>call(id,command,[200,409])));
   for(const reply of replies)assert.equal(reply.revision,revision+1);
   const state=await call("b",code);
   assert.equal(state.revision,revision+1);assert.equal(state.track,0);
+  assert.equal(state.playing,true);
   await call("b",command,409);
 });
 test("originals follow queue order and reject stale edits",async()=>{
@@ -406,7 +409,10 @@ test("long film queues keep every ID through a guest skip and automatic advance"
   const end=await call("b",{action:"set",code:room.code,track:rows.at(-1).id,revision:next.revision,position:0,playing:true});
   assert.equal(end.queue.length,rows.length);
   const again=await call("a",{action:"advance",code:room.code,track:end.track,revision:end.revision});
-  assert.equal(again.track,rows[0].id);
+  assert.equal(again.track,rows.at(-1).id);
+  assert.equal(again.playing,false);
+  assert.deepEqual(again.queue,rows);
+  assert.equal(again.revision,end.revision+1);
   await call("a",{action:"queue",code:room.code,queue:[...rows,rows[0]],revision:again.revision},400);
 });
 

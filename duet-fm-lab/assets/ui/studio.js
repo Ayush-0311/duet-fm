@@ -43,6 +43,8 @@ export function setupStudio(api){
   }
   let historyOn=false;
   const stored=read("duet-user",{});
+  // Save only explicitly submitted profile fields. Never persist the session object.
+  const profile=read("duet-profile-v1",{});
   const migrated=read("duet-previous-titles",[]);
   const legacyTitles=new Set(Array.isArray(migrated)?migrated:[]);
   const legacyCache=read("duet-catalog",[]);
@@ -59,8 +61,8 @@ export function setupStudio(api){
     rooms:strings(stored.rooms).filter(v=>/^[A-HJ-NP-Z2-9]{6}$/.test(v)).slice(0,6),
     recent:array(stored.recent).filter(t=>valid(t?.id)).map(t=>({id:t.id,pos:Number.isFinite(t.pos)?Math.max(0,t.pos):0})).slice(0,40),
     seconds:Number.isFinite(stored.seconds)?Math.max(0,stored.seconds):0,
-    name:strings([stored.name])[0]||"Guest "+Math.floor(Math.random()*900+100),
-    photo:typeof stored.photo==="string"&&stored.photo.startsWith("data:image/jpeg;base64,")?stored.photo:""
+    name:strings([profile.name])[0]?.trim().slice(0,24)||"Guest "+Math.floor(Math.random()*900+100),
+    photo:typeof profile.photo==="string"&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]{1,5000}$/.test(profile.photo)?profile.photo:""
   };
   const store=()=>save("duet-user",data);
   let tab="home",discover={picks:[],india:[],archive:[]},sharing=false,view="",oldTrack,oldRoom;
@@ -1086,13 +1088,13 @@ export function setupStudio(api){
     };
     form.onsubmit=e=>{
       e.preventDefault();if(submit.disabled)return;
-      const updated={...data,name:name.value.trim(),photo};
-      if(save("duet-user",updated)===false){status.textContent="Storage full or unavailable. Free some space and try again.";return;}
-      Object.assign(data,updated);render();if(state().room)social();
-      prefs();$("edit-row").focus();toast("Profile updated for this session");
+      const updated={name:name.value.trim(),photo};
+      if(!save("duet-profile-v1",updated)){status.textContent="Storage full or unavailable. Free some space and try again.";return;}
+      Object.assign(data,updated);render();
+      prefs();$("edit-row").focus();toast("Profile saved on this device");
       const feedback=$("feedback");setTimeout(()=>{feedback.textContent="";},2200);
     };
-    form.append(preview,picker,line(choose,remove),label,name,note("Only visible here during this session. Rooms use a temporary guest name."),status,submit);
+    form.append(preview,picker,line(choose,remove),label,name,note("Your name and photo stay on this device. Rooms use a temporary guest name."),status,submit);
     panel.append(form);refresh();
   }
   function timerPage(){
@@ -1161,7 +1163,7 @@ export function setupStudio(api){
       if(state().native)window.prompt("duet-stats",historyOn?"on":"off");
       render();privacy();
     },historyOn));
-    panel.append(heading("Private by default"),note("Your profile, likes and playlists stay in memory for this session. Sound, theme and music source preferences can stay on this device. Cloud backup is off."),controls,
+    panel.append(heading("Private by default"),note("Your saved name, photo and preferences stay on this device. Likes and playlists last for this session. Cloud backup is off."),controls,
       heading("Music rooms"),note("Rooms show a temporary guest name. Share the private link only with people you trust. It contains the chat key. A room code alone allows music controls. End room or the last leave deletes the room and encrypted chat from the active database."),
       note("Inactive rooms expire after 3 minutes and are cleaned up when the server next checks. Music and lyrics providers receive requests. They have their own retention policies."),
       heading("Start fresh"),note("Clear this device’s Duet data and leave the room. This also removes old local library data and backup keys. Other devices and backups on older sites are separate."));

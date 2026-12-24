@@ -8,7 +8,7 @@ const base=process.env.DUET_URL||"http://127.0.0.1:4295";
   for(let i=0;i<2;i++){
    const p=await b.newPage({viewport:{width:i?360:390,height:760},isMobile:true,hasTouch:true});
    pages.push(p);p.setDefaultTimeout(9000);p.on("pageerror",e=>errors.push(e.message));
-   if(native)await p.addInitScript(()=>{window.prompt=(k,v)=>k==="duet-version"?"12|3.2.1":k==="duet-restore"?"{}":k==="duet-lab"?"off":k==="duet-members"?"[]":"ok"});
+   if(native)await p.addInitScript(()=>{window.prompt=(k,v)=>k==="duet-version"?"21|3.2.10":k==="duet-restore"?"{}":k==="duet-lab"?"off":k==="duet-members"?"[]":"ok"});
    await p.route("**/*",route=>{
     const request=route.request(),u=new URL(request.url());
     if(u.origin!==base)return route.abort();
@@ -21,7 +21,7 @@ const base=process.env.DUET_URL||"http://127.0.0.1:4295";
     }
     if(u.pathname.startsWith("/api/"))return route.fulfill({json:{items:[]}});
     if(!native)return route.continue();
-    const file="assets"+(u.pathname==="/tracks.json"||u.pathname.startsWith("/art/")?u.pathname:"/ui"+(u.pathname==="/"?"/index.html":u.pathname));
+    const file=(process.env.DUET_ASSETS||"assets")+(u.pathname==="/tracks.json"||u.pathname.startsWith("/art/")?u.pathname:"/ui"+(u.pathname==="/"?"/index.html":u.pathname));
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort();
    });
    await p.goto(base,{waitUntil:"domcontentloaded"});await p.waitForSelector("#tracks .track");
@@ -29,7 +29,24 @@ const base=process.env.DUET_URL||"http://127.0.0.1:4295";
   const [a,g]=pages;
   const prefs=async()=>a.evaluate(()=>document.querySelector("#profile").click());
   await prefs();await a.click("#edit-row");await a.fill("#display-name","NotForRooms");
-  await a.click(".pref-form button[type=submit]");await a.waitForSelector("#privacy-row");await a.click("#privacy-row");
+  if(native)await a.locator(".pref-form input[type=file]").setInputFiles((process.env.DUET_ASSETS||"assets")+"/art/0.webp");
+  if(native)await a.locator(".pref-preview img").waitFor();
+  await a.click(".pref-form button[type=submit]");await a.waitForSelector("#privacy-row");
+  if(native){
+    assert.equal(await a.evaluate(()=>localStorage.getItem("duet-user")),null);
+    const saved=await a.evaluate(()=>JSON.parse(localStorage.getItem("duet-profile-v1")));
+    assert.deepEqual(Object.keys(saved).sort(),["name","photo"]);
+    assert(saved.photo.startsWith("data:image/jpeg;base64,"));
+    await a.reload({waitUntil:"domcontentloaded"});await a.waitForSelector("#tracks .track");
+    await prefs();assert.equal(await a.innerText("#edit-row strong"),"NotForRooms");
+    assert.equal(await a.getAttribute("#edit-row img","src"),saved.photo);
+    assert(!await g.evaluate(()=>localStorage.getItem("duet-profile-v1")));
+    await a.click("#edit-row");await a.getByText("Remove photo",{exact:true}).click();
+    await a.click(".pref-form button[type=submit]");await a.waitForSelector("#privacy-row");
+    assert.deepEqual(await a.evaluate(()=>JSON.parse(localStorage.getItem("duet-profile-v1"))),{name:"NotForRooms",photo:""});
+    console.log("Profile survives reload, device isolation and remove photo PASS");
+  }
+  await a.click("#privacy-row");
   assert.equal(await a.getAttribute("#history-opt-row","aria-checked"),"false");
   await a.click("#history-opt-row");
   assert.equal(await a.getAttribute("#history-opt-row","aria-checked"),"true");
@@ -50,6 +67,7 @@ const base=process.env.DUET_URL||"http://127.0.0.1:4295";
   await prefs();await a.click("#privacy-row");a.once("dialog",d=>d.accept());
   await Promise.all([a.waitForEvent("framenavigated"),a.click("#erase-data")]);
   await a.waitForSelector("#tracks .track");assert.equal(await a.evaluate(()=>localStorage.getItem("duet-user")),null);
+  assert.equal(await a.evaluate(()=>localStorage.getItem("duet-profile-v1")),null);
   await prefs();await a.click("#privacy-row");assert.equal(await a.getAttribute("#history-opt-row","aria-checked"),"false");
   assert.deepEqual(errors,[]);console.log(native?"APK WebView simulation":"Mobile web","Profile isolation, history opt-in/reset, music code only, paste-link chat and erase PASS");
   for(const p of pages)await p.close();

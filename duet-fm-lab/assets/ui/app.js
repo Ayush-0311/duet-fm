@@ -17,7 +17,7 @@ const fmt = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(second
 const art = id => "/art/" + id + ".webp";
 import {privateChat,inviteParts} from "./privacy.js";
 const vault=privateChat();
-const settings=new Set(["duet-volume","black","quality","streamQuality","tone","fade","bass","btOffset"]);
+const settings=new Set(["duet-profile-v1","duet-volume","black","quality","streamQuality","tone","fade","bass","btOffset"]);
 const read=(key,fallback)=>{if(!settings.has(key))return fallback;try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const save=(key,value)=>{if(!settings.has(key))return true;try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
 const savedArray=key=>{const values=read(key,[]);return Array.isArray(values)?values:[];};
@@ -30,7 +30,7 @@ let invitePreview, catalogReady, loading = false;
 let positionAt = 0, studio, nativeTime=0, nativeStamp=0, nativeRunning=false;
 const native=!!window.duetNative;
 const release=(native?window.prompt("duet-version","read"):"")?.split("|")||[];
-const version=release[1]||"3.2.9";
+const version=release[1]||"3.2.10";
 const clock=roomClock();
 const roomPosition=()=>clock.position(room,performance.now());
 let calibrated=-Infinity,calibrating,preparing=false;
@@ -273,12 +273,25 @@ function acceptQueue(rows) {
   if (!rows?.length) return;
   for(const row of rows){
     if(local(row.id)&&!songs.has(row.id))songs.set(row.id,{...row,artist:"On this device",genre:"Device",image:art(4)});
-    if(online(row.id)&&!songs.has(row.id))songs.set(row.id,filmIndex.get(row.id)||{...row,genre:sourceOf(row.id),image:art(0),needsLookup:true});
+    if(!online(row.id))continue;
+    const known=songs.get(row.id);
+    if(!known)songs.set(row.id,filmIndex.get(row.id)||{...row,genre:sourceOf(row.id),image:art(0),needsLookup:true});
+    else if(known.needsLookup&&row.title&&
+      (known.title!==row.title||known.artist!==row.artist||known.duration!==row.duration)){
+      songs.set(row.id,{...known,...row});
+      if(native&&track===row.id)sendMetadata(track);
+    }
   }
   const ids=[...new Set(rows.map(row=>row.id))];
   if(ids.length===order.length && ids.every((id,i)=>id===order[i]))return;
   results=ids;order=ids;
   updateQueue();
+}
+// Late room metadata must not issue a second play/seek command.
+function sendMetadata(id){
+  if(!native||id!==track)return;
+  const {title,artist,image}=details(id);
+  window.prompt("duet-metadata",JSON.stringify({id,title,artist,image}));
 }
 function rememberSong(song){
   if(online(song.id))songs.set(song.id,song);
@@ -510,7 +523,7 @@ function select(id,prepared) {
     (extraTrack?extraTrack.then(v=>v.song):lookup(id,controller.signal)).then(song => {
       if (song && !controller.signal.aborted) {
         songs.set(id,song);
-        if(!native)metadata();
+        if(native)sendMetadata(id);else metadata();
         player();
         if (liked.has(id)) {
           save("duet-saved-songs",[...songs].filter(([key]) => liked.has(key)));

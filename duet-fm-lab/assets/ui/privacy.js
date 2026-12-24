@@ -65,7 +65,7 @@ export function privateChat(){
 }
 // Only app-owned keys are touched. A delete never clears other sites or shared cookies.
 export function clearDevice(){
-  const keys=["duet-user","duet-key","duet-previous-titles","duet-catalog","duet-likes","duet-saved-songs",
+  const keys=["duet-profile-v1","duet-user","duet-key","duet-previous-titles","duet-catalog","duet-likes","duet-saved-songs",
     "duet-volume","mix-seed","daily-mix","backup-key","backup-rev","lab-results","black","quality",
     "tone","timer","bass","btOffset","streamQuality","fade","duet-extra"];
   for(const key of keys)localStorage.removeItem(key);

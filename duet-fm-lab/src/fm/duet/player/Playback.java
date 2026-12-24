@@ -235,6 +235,46 @@ public class Playback extends Service {
         else speed(1f);
     }
     private Bitmap artwork;
+    private void loadArtwork(Music item){
+        artwork=null;
+        if(item.image.isEmpty())return;
+        picture(this,item.image,b->{
+            if(alive&&started&&song.id.equals(item.id)&&song.image.equals(item.image)){
+                artwork=b;publish();
+            }
+        });
+    }
+    private static String label(String value,String fallback){
+        String text=value.replaceAll("[\\p{Cntrl}\\u2028\\u2029]+"," ").trim();
+        return text.isEmpty()?fallback:text;
+    }
+    private static boolean placeholder(String title){
+        return title.isEmpty()||title.equalsIgnoreCase("Room track")||title.equalsIgnoreCase("Audio track")||
+            title.equalsIgnoreCase("Unknown")||title.equalsIgnoreCase("Untitled")||title.equalsIgnoreCase("Device audio");
+    }
+    // Only update the description. A late metadata lookup must never start,
+    // seek or switch the decoder, or overwrite the next song.
+    void refreshMetadata(JSONObject row){
+        if(!alive||!started||!song.online()||!song.id.equals(row.optString("id")))return;
+        String image=row.optString("image");
+        if(!song.extra()||!image.startsWith("https://c.saavncdn.com/")||image.length()>1024)image=song.image;
+        mergeMetadata(new Music(song.id,row.optString("title"),row.optString("artist"),image,song.length/1000),true);
+    }
+    private void mergeMetadata(Music item,boolean lookup){
+        if(!song.id.equals(item.id)||!song.online())return;
+        String title=label(item.title,""),artist=label(item.artist,"");
+        if(placeholder(title)||(!lookup&&!placeholder(song.title)))title=song.title;
+        if(artist.isEmpty()||artist.equalsIgnoreCase("Unknown artist")||artist.equalsIgnoreCase("Duet FM")||
+           (!lookup&&!song.artist.isEmpty()&&!song.artist.equalsIgnoreCase("Unknown artist")&&!song.artist.equalsIgnoreCase("Duet FM")))artist=song.artist;
+        String image=item.image.startsWith("https://")?item.image:song.image;
+        boolean coverChanged=!image.equals(song.image);
+        if(!coverChanged&&title.equals(song.title)&&artist.equals(song.artist))return;
+        song=new Music(song.id,title,artist,image,(song.length>0?song.length:item.length)/1000);
+        if(coverChanged)loadArtwork(song);
+        int idx=index();
+        if(idx>=0){queue=new ArrayList<>(queue);queue.set(idx,song);}
+        publish();
+    }
     java.util.function.Supplier<AudioEngine> engineFactory=()->new Media3Engine(this);
     private AudioEngine player;
     private int btOffset;
@@ -329,11 +369,19 @@ public class Playback extends Service {
         if(observer!=null)observer.run();
         if(!started)return;
         updateSession();
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,song.title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST,song.artist).putLong(MediaMetadata.METADATA_KEY_DURATION,duration())
-            .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,artwork).build());
+        String title=label(song.title,"Room track"),artist=label(song.artist,"Duet FM");
+        MediaMetadata.Builder info=new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID,song.id)
+            .putString(MediaMetadata.METADATA_KEY_TITLE,title)
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE,title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST,artist)
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,artist)
+            .putLong(MediaMetadata.METADATA_KEY_DURATION,duration());
+        if(artwork!=null)info.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,artwork);
+        session.setMetadata(info.build());
         Notification note=new Notification.Builder(this,"music").setSmallIcon(R.drawable.wave).setLargeIcon(artwork)
-            .setContentTitle(song.title).setContentText(song.artist).setContentIntent(home()).setOngoing(playing)
+            .setContentTitle(title).setContentText(artist).setContentIntent(home()).setOngoing(playing)
+            .setCategory(Notification.CATEGORY_TRANSPORT).setShowWhen(false)
             .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(action("Previous",android.R.drawable.ic_media_previous))
             .addAction(action("Toggle",playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play))
@@ -373,6 +421,8 @@ public class Playback extends Service {
         }catch(Exception ignored){}
     }
     void stopPlayback(){
+        if(!alive)return;
+        sample(false);anchor=position();
         waitingForNetwork=false;playing=false;main.removeCallbacks(expireWaiting);
         if(!room.isEmpty()&&!identity.isEmpty()){
             final String code=room,key=identity;
@@ -381,13 +431,21 @@ public class Playback extends Service {
             net.execute(()->departRoom(body->json(ENDPOINT,body,key),code,rev,modern,release,waiting));
         }
         history(false);stopped=true;nextPresence=0;until=0;main.removeCallbacks(sleep);
+        started=false;transientLoss=false;
+        main.removeCallbacks(trimDrift);
+        if(loadTimeout!=null){main.removeCallbacks(loadTimeout);loadTimeout=null;}
+        cancelNext();
+        if(eq!=null){eq.release();eq=null;}
+        discardPrepared();
+        if(focusHeld){manager.abandonAudioFocusRequest(focus);focusHeld=false;}
         leave();
-        if(player!=null||song.video())apply(song,position(),false);
-        else publish();
-        started=false;session.setActive(false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
+        session.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_STOPPED,anchor,0).build());
+        session.setActive(false);session.setMetadata(null);
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
     @Override public void onTaskRemoved(Intent intent){
-        if(!playing)stopPlayback();
+        // Home and screen lock only detach Studio. Dismissing the task is an explicit exit.
+        stopPlayback();
         super.onTaskRemoved(intent);
     }
     @Override public void onDestroy(){
@@ -789,7 +847,7 @@ public class Playback extends Service {
                 // same replacement twice in the current local recovery chain.
                 rejected.add(t.id);
                 proposed=null;resetRecovery();retryId=t.id;song=t;ready=true;autoSkips=0;
-                artwork=null;picture(this,t.image,b->{if(alive&&song==t){artwork=b;publish();}});
+                loadArtwork(t);
                 adjust();
             }else discardPrepared();
         }
@@ -822,7 +880,7 @@ public class Playback extends Service {
             if(player!=null)player.release();
             ready=false;song=t;artwork=null;
             if(index()<0){queue=t.online()?Collections.singletonList(t):library;shuffle=false;}
-            picture(this,t.image,b->{if(song==t && alive){artwork=b;publish();}});
+            loadArtwork(t);
             AudioEngine m=player=promote?prepared:engineFactory.get();
             m.prepared=mp->{
                 if(!alive||mp!=player)return;
@@ -1031,6 +1089,7 @@ public class Playback extends Service {
         boolean held=startDue>0;
         long delay=priming?10000:Math.max(0,d.optLong("waitMs")-transit);
         boolean sameSong=song.id.equals(selected.id);
+        if(sameSong)mergeMetadata(selected,false);
         boolean runningHost=!sameRoom&&sameSong&&ready&&playing&&run&&d.optBoolean("host");
         if(run&&!room.isEmpty()&&!d.optBoolean("manual")&&delay==0)
             target+=(int)Math.max(0,transit-d.optLong("waitMs"));
@@ -1049,6 +1108,7 @@ public class Playback extends Service {
             (seekNeeded&&!runningHost)||(!ready&&player==null))
             apply(selected,target,run);
         else if(!room.isEmpty())reanchor(target);
+        if(sameSong&&index()>=0)queue.set(index(),song);
         if(adjust)adjust();
         else if(changedVolume&&ready){player.setVolume(outputVolume());}
         if(upNext==null)planTransition();
@@ -1195,10 +1255,12 @@ public class Playback extends Service {
                         Map<String,Music> known=new HashMap<>();for(Music old:queue)known.put(old.id,old);
                         for(int i=0;i<upcoming.size();i++){
                             Music t=upcoming.get(i);
-                            if(known.containsKey(t.id))upcoming.set(i,known.get(t.id));
+                            if(t.id.equals(song.id)&&resolved.id.equals(song.id))mergeMetadata(t,false);
+                            if(known.containsKey(t.id)&&!placeholder(known.get(t.id).title))upcoming.set(i,known.get(t.id));
                             if(resolved.id.equals(t.id))upcoming.set(i,resolved);
                         }
                         queue=upcoming;
+                        if(resolved.id.equals(song.id)&&index()>=0)queue.set(index(),song);
                     }
                     boolean running=r.optBoolean("playing");
                     long age=roomAge(r,sent,received);
@@ -1209,7 +1271,7 @@ public class Playback extends Service {
                     int pos=(int)(r.optDouble("position",0)*1000+(running?Math.max(0,age-wait):0));
                     if(blocked()&&song.id.equals(key)){watch(token,0);return;}
                     if(proposed!=null||entering||held||startDue>0||waitingForNetwork||!song.id.equals(key)||(!waitingForSource(resolved)&&(playing!=running||(newRevision||!running)&&Math.abs(roomPositionMs()-pos)>=(running?RoomTiming.SEEK_GAP:41))))
-                        apply(resolved,pos,running);
+                        apply(resolved.id.equals(song.id)?song:resolved,pos,running);
                     else{
                         reanchor(pos);
                         if(observer!=null)observer.run();

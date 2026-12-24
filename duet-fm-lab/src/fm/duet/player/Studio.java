@@ -118,6 +118,10 @@ public final class Studio extends Activity implements ServiceConnection {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onJsPrompt(WebView v,String url,String message,String value,JsPromptResult result){
                 if(!own(Uri.parse(url))){result.cancel();return true;}
+                if("duet-metadata".equals(message)){
+                    try{if(service!=null)service.refreshMetadata(new JSONObject(value));result.confirm("ok");}
+                    catch(JSONException bad){result.confirm("error");}return true;
+                }
                 if("duet-clock".equals(message)){
                     try{if(service!=null)service.align(new JSONObject(value));result.confirm("ok");}
                     catch(JSONException bad){result.confirm("error");}return true;

@@ -24,6 +24,82 @@ public class EngineTest {
     }
     @After public void destroy(){p.stopPlayback();p.onDestroy();}
     void tick(int ms){Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));}
+    @Test public void homeKeepsPlayingButRemovingTaskReleasesEvenDuringPreparation()throws Exception{
+        p.fromStudio(request());tick(120);
+        p.attach(false);tick(100);
+        assertTrue(p.playing&&decoder.isPlaying());
+        p.onTaskRemoved(new android.content.Intent());tick(500);
+        assertTrue(decoder.released);assertFalse(p.playing);assertFalse(p.ready);
+        assertTrue(p.stopped);assertEquals("",p.restore());
+        assertTrue(Shadows.shadowOf(p).isForegroundStopped());
+        p.attach(true);p.fromStudio(request());
+        SimulatedEngine preparing=decoder;
+        p.onTaskRemoved(null);tick(1500);
+        assertTrue(preparing.released);assertFalse(p.playing);assertEquals("",p.restore());
+    }
+    @Test public void taskRemovalClearsRoomAndPendingScheduledStart()throws Exception{
+        p.fromStudio(request().put("room","ABCDEF").put("revision",1).put("waitMs",1200));
+        tick(100);p.identity=""; // No outgoing leave request in this local test.
+        p.onTaskRemoved(null);tick(2100);
+        assertTrue(decoder.released);assertFalse(p.playing);assertEquals("",p.room);
+        assertEquals("",p.restore());
+    }
+    public static class BackgroundGuest extends Playback {
+        final java.util.concurrent.BlockingQueue<JSONObject> updates=new java.util.concurrent.LinkedBlockingQueue<>();
+        @Override JSONObject exchange(String url,JSONObject body,String key)throws Exception{
+            JSONObject next=updates.poll(2,java.util.concurrent.TimeUnit.SECONDS);
+            if(next==null)throw new java.io.IOException();
+            return next;
+        }
+    }
+    @Test public void lockedGuestGetsNewTitleThenCorrectedArtistWithoutReload()throws Exception{
+        BackgroundGuest guest=Robolectric.buildService(BackgroundGuest.class).create().get();
+        guest.attach(true);
+        guest.engineFactory=()->decoder=new SimulatedEngine(62000,20);
+        try{
+            guest.fromStudio(request().put("room","ABCDEF").put("revision",1));tick(100);
+            guest.identity=""; // keep the heartbeat and leave offline
+            JSONObject row=new JSONObject().put("id","au:XYZ098").put("title","First Test").put("duration",62);
+            JSONObject reply=new JSONObject().put("roomProtocol",2).put("code","ABCDEF").put("track","au:XYZ098")
+                .put("playing",true).put("revision",2).put("serverTime",100000).put("position",0)
+                .put("queue",new JSONArray().put(row));
+            guest.updates.add(new JSONObject(reply.toString()));
+            guest.attach(false);
+            for(int i=0;i<100&&!guest.song.title.equals("First Test");i++){Thread.sleep(10);tick(10);}
+            tick(100);
+            assertEquals("First Test",Shadows.shadowOf(guest).getLastForegroundNotification().extras.getString(android.app.Notification.EXTRA_TITLE));
+            SimulatedEngine original=decoder;
+            row.put("artist","Second Test");guest.updates.add(reply.put("version",2));
+            for(int i=0;i<100&&!guest.song.artist.equals("Second Test");i++){Thread.sleep(10);tick(10);}
+            assertEquals("Second Test",Shadows.shadowOf(guest).getLastForegroundNotification().extras.getString(android.app.Notification.EXTRA_TEXT));
+            assertSame(original,decoder);
+            guest.onTaskRemoved(null);guest.updates.offer(reply);
+            tick(500);assertTrue(original.released);assertFalse(guest.playing);
+        }finally{guest.stopPlayback();guest.onDestroy();}
+    }
+    @Test public void guestNotificationFollowsRoomAndLateMetadataWithoutRestart()throws Exception{
+        JSONObject request=request().put("room","ABCDEF").put("revision",1);
+        p.fromStudio(request);tick(150);
+        p.fromStudio(request.put("id",1).put("revision",2));tick(150);
+        android.app.Notification note=Shadows.shadowOf(p).getLastForegroundNotification();
+        assertEquals(p.library.get(1).title,note.extras.getString(android.app.Notification.EXTRA_TITLE));
+        assertEquals("Duet FM Originals",note.extras.getString(android.app.Notification.EXTRA_TEXT));
+        assertEquals(android.app.Notification.CATEGORY_TRANSPORT,note.category);
+        assertTrue(note.extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION));
+        SimulatedEngine engine=decoder;
+        int seeks=decoder.seeks;
+        p.song=new Music("au:ABCDEF","Room track","Duet FM","art/0.webp",62);
+        p.queue=java.util.Collections.singletonList(p.song);
+        JSONObject info=new JSONObject().put("id",p.song.id).put("title","Guest test").put("artist","Room artist");
+        p.refreshMetadata(info);
+        p.refreshMetadata(info.put("id","au:STALE1").put("title","Previous song"));
+        note=Shadows.shadowOf(p).getLastForegroundNotification();
+        assertEquals("Guest test",note.extras.getString(android.app.Notification.EXTRA_TITLE));
+        assertEquals("Room artist",note.extras.getString(android.app.Notification.EXTRA_TEXT));
+        assertEquals("Guest test",p.queue.get(0).title);
+        assertSame(engine,decoder);assertEquals(seeks,decoder.seeks);assertTrue(decoder.isPlaying());
+        p.identity="";
+    }
     JSONObject request()throws Exception{
         return new JSONObject().put("id",0).put("play",true).put("position",0).put("volume",.8)
             .put("queue",new JSONArray().put(new JSONObject().put("id",0)).put(new JSONObject().put("id",1)))

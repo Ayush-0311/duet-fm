@@ -2,9 +2,9 @@
 
 Duet FM lets friends listen to music together in a room. Share the invite link, then use either device to pause or change songs when everyone has playback controls.
 
-[Open the web player](https://duet-fm.pages.dev/) · [Download Android 3.2.9](https://github.com/Ayush-0311/duet-fm/releases/download/v3.2.9/DuetFM-3.2.9.apk)
+[Open the web player](https://duet-fm.pages.dev/) · [Download Android 3.2.10](https://github.com/Ayush-0311/duet-fm/releases/download/v3.2.10/DuetFM-3.2.10.apk)
 
-The APK requires Android 8 or later. Anyone can download it without a GitHub account. Update every phone and create a new room. Earlier releases connect to a different room service. Use Copy link or the QR code privately for encrypted chat. The WhatsApp button shares a music-only link. Some tracks require the Android app.
+The APK requires Android 8 or later. Anyone can download it without a GitHub account. Share [the latest Android download](https://duet-fm.pages.dev/download) with friends. Versions 3.2.9 and 3.2.10 use the same room service. For 3.2.8 or earlier, update and create a fresh room. Use Copy link or the QR code privately for encrypted chat. The WhatsApp button shares a music-only link. Some tracks require the Android app.
 
 ## Source
 

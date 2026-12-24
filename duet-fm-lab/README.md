@@ -1,6 +1,8 @@
-# Duet FM 3.2.9 for Android
+# Duet FM 3.2.10 for Android
 
-Install the update on each phone, then create a fresh room. Android 8 and newer can install this update over the previous signed release. The player connects directly to https://duet-fm.pages.dev/ for rooms and the web catalogue. Rooms from 3.2.8 and earlier remain on a separate server.
+Download the [latest APK](https://duet-fm.pages.dev/download). Version 3.2.10 shares rooms with 3.2.9. Android 8 and newer can install this update over the previous signed release. The player connects directly to https://duet-fm.pages.dev/ for rooms and the web catalogue. Rooms from 3.2.8 and earlier remain on a separate server.
+
+Home and screen lock keep playback active. Swiping Duet FM away from Recents stops playback and leaves the room. The media notification updates the current song title and artist as details arrive.
 
 ## Listening rooms
 
@@ -35,7 +37,7 @@ For screen-off alerts, allow Duet FM notifications, enable the Room messages cha
 
 ## Privacy and limits
 
-Settings → Privacy & data lets you opt in to history for this session. History starts off each time. Names, photos, likes and playlists are session-only. Rooms use temporary guest names. Preferences for audio, theme and music sources may remain. The device reset removes local Duet data, including prior local library and backup keys. This action does not remove backups on old sites. The new cloud library endpoint is disabled.
+Settings → Privacy & data lets you opt in to history for this session. History starts off each time. Saving a profile keeps the name and photo on this device until you clear them. Likes and playlists are session-only. Rooms use temporary guest names. Preferences for audio, theme and music sources may remain. The device reset removes local Duet data, including prior local library and backup keys. This action does not remove backups on old sites. The new cloud library endpoint is disabled.
 
 Encrypted chat uses a random 256-bit room key shared by invite fragment. Only share that link with trusted participants. Keep it out of public posts and screenshots. The server stores encrypted messages and temporary playback and membership information. Active room deletion covers the app database. Inactive rooms expire after three minutes. The hosted server checks on access and sweeps during traffic. Old sites, participant copies, clipboard history and infrastructure backups are outside this deletion.
 
@@ -59,7 +61,7 @@ Set SLOW_JOIN=1 to delay guest registration by 1.8 seconds during privacy-settin
 
 The Android tests include real Media3 with bundled FLAC, service play/pause and track changes, and a loopback FLAC server that returns HTTP 503 on the first request. Further timing, route changes, background events and stalls use a simulated decoder. Browser room checks use simulated phone clients. These checks cannot establish actual Bluetooth audio quality, OEM battery management or physical lock-screen behavior.
 
-This release uses Android signature schemes v2 and v3 and matches the 3.2.8 signing certificate. APK SHA-256 is 3325dce8472bba12ab0d5ad74d87ef83f2a01a0bda575f6a84667f153fc550fd.
+This release uses Android signature schemes v2 and v3 and matches the 3.2.9 signing certificate. APK SHA-256 is f6465aed904ea6815676da639bba8252b54a530674f415c01705b720ec7a43c2.
 
 ## Third-party components
 
